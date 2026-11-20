@@ -320,7 +320,7 @@ export(DRF_burden, here("output", "Tables", "Sensitivity analyses", "HIA_DRF_sen
 
 ################################################################################################################################
 ################################################################################################################################
-#                                           CHANGE OF BASELINE (include leisure walk)                                          #
+#                                        CHANGE OF COUNTERFACTUAL (include leisure walk)                                       #
 ################################################################################################################################
 ################################################################################################################################
 
@@ -344,15 +344,13 @@ dis_vec <- c("mort", "cancer", "cvd", "diab2", "dem", "dep")
 #                REDUCTION RISKS DISTRIBUTIONS               #
 ##############################################################
 # Baseline RR and reduction calculations
-rr_baseline_step <- rr_distrib_table %>% 
+rr_baseline_values <- rr_distrib_table %>%
   filter(step == new_baseline_step)  %>% 
   select(simulation_id, disease, rr_interpolated) %>% 
   rename(rr_baseline = rr_interpolated)
 
-# A MODIFIER !!
-reduction_risk_baseline_distrib_table <- rr_distrib_table  %>% 
-  left_join(rr_baseline_step, by = c("disease", "simulation_id")) %>% 
-  mutate(reduction_risk = rr_baseline/rr_interpolated - 1)
+rr_new_baseline_table <- rr_distrib_table %>%
+  left_join(rr_baseline_values, by = c("simulation_id", "disease"))
 
 
 
@@ -360,7 +358,9 @@ reduction_risk_baseline_distrib_table <- rr_distrib_table  %>%
 #                                                    3. DATA PREPARATION                                                       #
 ################################################################################################################################
 emp_walk_baseline <- emp_long  %>% 
-  mutate(step = pmin(12000, round(step_commute_jour / 100) * 100 + new_baseline_step))
+  mutate(
+    step = pmin(12000, round(step_commute_jour / 100) * 100 + new_baseline_step)
+  )
 
 
 # EMP Dataset per disease
@@ -383,10 +383,10 @@ for (dis in dis_vec) {
 # Total of prevented burden of each disease for each simulation 
 set.seed(123)
 baseline_burden_total <- HIA_burden_total(
-                                 scenario = "current",
+                                 scenario = "new_baseline",
                                  baseline_replicate_list, 
                                  calc_HIA_replicate, 
-                                 incidence_distrib_table, prevalence_distrib_table, duration_distrib_table, reduction_risk_baseline_distrib_table, dw_distrib_table, 
+                                 incidence_distrib_table, prevalence_distrib_table, duration_distrib_table, rr_new_baseline_table, dw_distrib_table,
                                  dis_vec, 
                                  prop_relapse, dep_recovery, vsl, 
                                  group = NULL,
@@ -808,17 +808,10 @@ plot_sensi_100000steps <- ggplot(SENSI_data_100000steps) +
   ) +
   scale_y_discrete(labels = names_disease) +
   scale_x_continuous(
-    labels=scales::label_comma(),
-    breaks=function(x) {
-      top <- ceiling(x[2]/20000)*20000
-      br <- seq(0, top, by=20000)
-      sort(unique(c(br,1)))}
+    labels = scales::label_number(accuracy = 0.1),
+    breaks = scales::breaks_pretty(n = 6),
+    limits = c(0, NA)
   ) +
-  coord_cartesian(xlim = c(0, 0.6)) +
-  geom_vline(data=data.frame(outcome=c("tot_daly_100000steps"),
-                             xintercept=c(5000)),
-             aes(xintercept=xintercept),
-             linetype="dashed", color="black", linewidth=0.3) +
   guides(color=guide_legend(title=NULL))
 
 plot_sensi_100000steps
