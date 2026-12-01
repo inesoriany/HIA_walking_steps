@@ -83,8 +83,8 @@ outcome_vec <- c("tot_cases", "tot_daly", "tot_medic_costs", "tot_soc_costs")
   perc <- 0.5
 
 # Prevalence = 0
-prevalence_distrib_table <- prevalence_distrib_table %>% 
-  mutate(simulated_prevalence = 0)
+#prevalence_distrib_table <- prevalence_distrib_table %>% 
+ # mutate(simulated_prevalence = 0)
 
 ################################################################################################################################
 #                                                      3. CO2 EMISSIONS                                                        #
@@ -136,7 +136,6 @@ emp_short_driver <- emp_short_trip %>%
 #                                              4. HEALTH IMPACT ASSESSMENT                                                     #
 ################################################################################################################################
 
-# C EST L INCREMENTAL EFFECT
 set.seed(123)
 
 N <- 1000
@@ -334,8 +333,8 @@ for (i in 1:N) {
     as_survey_design(ids = ident_ind, weights = pond_jour) %>%
     summarise(
       tot_km             = survey_total(nbkm_car, na.rm = TRUE) * 365.25 / 7,
-      tot_co2_emit       = survey_total(co2_all_car, na.rm = TRUE) * 365.25 / 7,       # Total of CO2 emitted (without modal shift)
-      mean_co2_emit      = survey_mean(co2_all_car, na.rm = TRUE) * 365.25 / 7,        # Mean CO2 emitted (without modal shift)
+      tot_co2_emit       = survey_total(co2_all_car, na.rm = TRUE) * 365.25 / 7,       # Total of CO2 emitted 
+      mean_co2_emit      = survey_mean(co2_all_car, na.rm = TRUE) * 365.25 / 7,        # Mean CO2 emitted
       tot_co2_shift      = survey_total(co2_adjusted, na.rm = TRUE) * 365.25 / 7,      # Total of CO2 avoided
       mean_co2_shift     = survey_mean(co2_adjusted, na.rm = TRUE) * 365.25/7,         # Mean CO2 avoided
       tot_co2_diminution = survey_total(co2_diminution, na.rm = TRUE) * 365.25 / 7,    # Total of reduced CO2 emitted
@@ -357,7 +356,7 @@ tot_Mkm_IC <- data.frame(
   value = paste0(round(IC_Mkm["50%"], 3), " (", round(IC_Mkm["2.5%"], 3), " - ", round(IC_Mkm["97.5%"], 3), ")"))
 
 
-# Total CO2 emissions emitted (without modal shift)
+# Total CO2 emissions emitted
 set.seed(123)
 IC_kt_co2_emit <- calc_replicate_IC(tot_km_drivers, "tot_co2_emit") *1e-9                                                             # CO2 emissions (in kt CO2)
 tot_kt_co2_emit_IC <- data.frame(
@@ -365,7 +364,7 @@ tot_kt_co2_emit_IC <- data.frame(
   value = paste0(round(IC_kt_co2_emit["50%"], 3), " (", round(IC_kt_co2_emit["2.5%"], 3), " - ", round(IC_kt_co2_emit["97.5%"], 3), ")"))
 
 
-# Mean CO2 emissions emitted (without modal shift)
+# Mean CO2 emissions emitted
 set.seed(123)
 mean_IC_kt_co2_emit <- calc_replicate_IC(tot_km_drivers, "mean_co2_emit")
 mean_kt_co2_emit_IC <- data.frame(

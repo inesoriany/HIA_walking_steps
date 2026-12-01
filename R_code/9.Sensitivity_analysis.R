@@ -330,6 +330,7 @@ export(DRF_burden, here("output", "Tables", "Sensitivity analyses", "HIA_DRF_sen
 
 # Baseline (including leisure walk)
 new_baseline_step <- round((2000 + 1.2 / step_length)/100) *100     # 1200m per day of leisure walk (ADEME, Rapport "Mobilité à pied et bilan socio-économique de la marche", Sept. 2025)
+new_baseline_step         # 3,700 steps per day
 
 
 # Diseases considered
