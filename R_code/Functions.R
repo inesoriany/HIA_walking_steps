@@ -419,7 +419,7 @@ daly = function(data, duration_table , dis, prop_relapse, dep_recovery) {
   } else {
     if (dis == "dep") {
       data <- data %>% 
-        mutate(daly = cases * dw * prop_relapse * pmin(years_remaining, duration) / 
+        mutate(daly = cases * dw * prop_relapse * duration / 
                       (dep_recovery + duration) * years_remaining)
       
     } else {
