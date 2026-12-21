@@ -549,7 +549,7 @@ mean_step_jour <- indiv_walkers %>%
     main_mean_step <- indiv_walkers  %>% 
         group_by(sex, age_grp10)  %>% 
         summarise(mean_step = survey_mean(nbkm_main_walk_jour/step_length, na.rm = TRUE, vartype = "ci"))
-
+        
 
 plot_mean_steps_walkers <- 
   ggplot() +
@@ -620,10 +620,25 @@ steps_area_emp_method <- day_step  %>%
    mutate(mean_steps = tot_steps / tot_pond_indc)  %>% 
    mutate(proportion = tot_steps / sum(tot_steps))
  
- 
+ # Main walk
+main_area_emp_method <- day_step  %>% 
+   group_by(area_type) %>% 
+   summarise(tot_steps = sum(step_main_pond, na.rm = TRUE),
+             tot_pond_indc = sum(pond_indc, na.rm = T))  %>% 
+   mutate(mean_steps = tot_steps / tot_pond_indc)  %>% 
+   mutate(proportion = tot_steps / sum(tot_steps))
+
+ # Intermodal walk
+intermodal_area_emp_method <- day_step  %>% 
+   group_by(area_type) %>% 
+   summarise(tot_steps = sum(step_inter_pond, na.rm = TRUE),
+             tot_pond_indc = sum(pond_indc, na.rm = T))  %>% 
+   mutate(mean_steps = tot_steps / tot_pond_indc)  %>% 
+   mutate(proportion = tot_steps / sum(tot_steps))
+
 
 # Plot EMP METHODOLOGY
-plot_mean_step_area = ggplot(step_prop_area_emp_method, aes(x = area_type, y = mean_step,
+plot_mean_step_area = ggplot(steps_area_emp_method, aes(x = area_type, y = mean_steps,
                                               fill = area_type)) +
   geom_col(width = 0.7, position = position_dodge2(0.4)) +
   scale_fill_manual(name = "Municipality density degree",

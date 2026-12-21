@@ -346,7 +346,7 @@ plot_daly_prevented
 
 
 ################################################################################################################################
-#                                               8. ECONOMIC UNIT VALUE (€)                                                    #
+#                                                8. ECONOMIC UNIT VALUE (€)                                                    #
 ################################################################################################################################
 # Survey design ponderated by day
 jour <- emp_walk %>% 
@@ -474,10 +474,31 @@ soc_euro_unit_2019 <- soc_euro_step_unit_2019 %>%
          soc_costs = 1)
  
 
+################################################################################################################################
+#                                                    9. PHYSICAL INACTIVITY                                                    #
+################################################################################################################################
+# The number of people below the WHO recommended physical activity (168 min walk per week)
+WHO_target <- 168 # minutes walking per week
+
+emp_inactive <- replicate_list[["mort"]]  %>% 
+  mutate(nbkm_week = nbkm_tot_walking_jour * 7)  %>%
+  mutate(week_time = nbkm_week * 60 / walk_speed) %>% 
+  mutate(inactive = week_time < WHO_target)  %>% 
+  as_survey_design(ids = ident_ind,
+                   weights = pond_indc)
+
+
+# Proportion of French adult inactive in 2019
+prop_inactive <- emp_inactive  %>%
+  summarise(perc = 100 * survey_mean(inactive, na.rm = TRUE, vartype = "ci"))
+
+
+
+
 
 
 ################################################################################################################################
-#                                                      9. EXPORT DATA                                                          #
+#                                                     10. EXPORT DATA                                                          #
 ################################################################################################################################
 # Plot
   ggsave(here("output", "Plots", "2019", "cases_prevented.png"), plot = plot_cases_prev)
@@ -510,3 +531,7 @@ soc_euro_unit_2019 <- soc_euro_step_unit_2019 %>%
   export(euro_unit_2019, here("output", "Tables", "2019", "1€_step_km_min_1000replicate.xlsx"))
   # Number of steps, distance and duration to save 1€ of intangible costs in 2019
   export(soc_euro_unit_2019, here("output", "Tables", "2019", "soc_1€_step_km_min_1000replicate.xlsx"))
+
+
+# Proportion of French adult inactive in 2019
+  export(prop_inactive, here("output", "Tables", "2019", "prop_inactive.xlsx"))

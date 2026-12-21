@@ -10,6 +10,8 @@ step_length <- 0.715*1e-3   # km
 ## BASELINE: 2000 steps daily
 baseline_step = 2000
 
+## PHYSICAL INACTIVITY definition
+WHO_target <- 168 # minutes walking per week
 
 
 ##############################################################

@@ -76,34 +76,58 @@ outcome_vec <- c("tot_cases", "tot_daly", "tot_medic_costs", "tot_soc_costs")
 ################################################################################################################################
 #                                                     4. STEP TARGETS                                                          #
 ################################################################################################################################
+
+##############################################################
+#                    NO INTERMODAL CHANGE                    #
+##############################################################
 # Mean intermodal walking distance associated to different modes of transport
-intermodal_area <- emp_walk_trips %>%
-  filter(!is.na(pond_jour)) %>% 
-  as_survey_design(ids = ident_ind, 
-                   weights = pond_jour) %>% 
-  group_by(area_type, mode) %>%
-  summarise(intermodal_mean_km = survey_mean(nbkm_intermodal_walk, na.rm = TRUE))  %>% 
-  mutate(intermodal_mean_step = intermodal_mean_km / step_length)
+day_mode <- emp_walk_trips  %>% 
+    mutate(nbkm_pond = mdisttot_fin * pond_jour/7, 
+          nbkm_inter_pond = nbkm_intermodal_walk * pond_jour/7)
+ 
+ # Intermodal walk share by mode of transport 
+intermodal_area <- day_mode  %>% 
+   group_by(area_type, mode) %>% 
+   summarise(tot_km = sum(nbkm_pond, na.rm = TRUE),
+             tot_km_intermodal = sum(nbkm_inter_pond, na.rm = TRUE)) %>%
+   mutate(prop_intermodal = tot_km_intermodal / tot_km)  %>% 
+
+  # Associate targets
+   mutate(target_steps = case_when(
+     area_type == "urban"     ~ urban_target,
+     area_type == "periurban" ~ periurban_target,
+     area_type == "rural"     ~ rural_target
+   ))
 
 
-# Modal share of each mode of transport by area type (ADEME, September 2025 - "Contribution de la marche et du vélo à la décarbonation et à l'amélioration de la qualité de l'air en France")
+##############################################################
+#                  MODAL SHARE CONSERVATION                  #
+##############################################################
+
+
+
+##############################################################
+#                     NUMBER OF TRIPS                        #
+##############################################################
+
+# A SUPPRIMER : Modal share of each mode of transport by area type (ADEME, September 2025 - "Contribution de la marche et du vélo à la décarbonation et à l'amélioration de la qualité de l'air en France")
 intermodal_area <- intermodal_area %>%
   mutate(
     modal_share = case_when(
-      area_type == "urban" & mode == "car" ~ 0.27,
-      area_type == "urban" & mode == "public_transport" ~ 0.16,
-      area_type == "urban" & mode == "bike" ~ 0.13,
-      area_type == "urban" & mode == "walk" ~ 0.44,
+      area_type == "urban" & mode == "car" ~ 0.53,
+      area_type == "urban" & mode == "public_transport" ~ 0.31,
+      area_type == "urban" & mode == "bike" ~ 0.07,
+      area_type == "urban" & mode == "walk" ~ 0.09,
       area_type == "urban" & mode == "other" ~ 0,
-      area_type == "periurban" & mode == "car" ~ 0.64,
-      area_type == "periurban" & mode == "public_transport" ~ 0.04,
-      area_type == "periurban" & mode == "bike" ~ 0.05,
-      area_type == "periurban" & mode == "walk" ~ 0.27,
+      area_type == "periurban" & mode == "car" ~ 0.86,
+      area_type == "periurban" & mode == "public_transport" ~ 0.08,
+      area_type == "periurban" & mode == "bike" ~ 0.02,
+      area_type == "periurban" & mode == "walk" ~ 0.04,
       area_type == "periurban" & mode == "other" ~ 0,
-      area_type == "rural" & mode == "car" ~ 0.74,
-      area_type == "rural" & mode == "public_transport" ~ 0.03,
-      area_type == "rural" & mode == "bike" ~ 0.04,
-      area_type == "rural" & mode == "walk" ~ 0.18,
+      area_type == "rural" & mode == "car" ~ 0.91,
+      area_type == "rural" & mode == "public_transport" ~ 0.05,
+      area_type == "rural" & mode == "bike" ~ 0.01,
+      area_type == "rural" & mode == "walk" ~ 0.02,
       area_type == "rural" & mode == "other" ~ 0.01,
       TRUE ~ NA_real_
     )
@@ -111,13 +135,16 @@ intermodal_area <- intermodal_area %>%
 
 
 # Target steps by area_type : weighted mean of intermodal walking distance by mode of transport
+mean_day_urban <- 15
+mean_day_periruban <- 22
+mean_day_rural <- 32
 target_steps_area <- intermodal_area %>%
   group_by(area_type) %>%
   summarise(target_steps = case_when(
-    first(area_type) == "urban"     ~ urban_target + sum(intermodal_mean_step * modal_share, na.rm = TRUE),
-    first(area_type) == "periurban" ~ periurban_target + sum(intermodal_mean_step * modal_share, na.rm = TRUE),
-    first(area_type) == "rural"     ~ rural_target + sum(intermodal_mean_step * modal_share, na.rm = TRUE),
-  ))
+    first(area_type) == "urban"     ~ urban_target + sum(prop_intermodal * (modal_share * mean_day_urban) / step_length, na.rm = TRUE),
+    first(area_type) == "periurban" ~ periurban_target + sum(prop_intermodal * (modal_share * mean_day_periruban )/ step_length, na.rm = TRUE),
+    first(area_type) == "rural"     ~ rural_target + sum(prop_intermodal * (modal_share * mean_day_rural) / step_length, na.rm = TRUE)
+  ), .groups = "drop")
 
 
 # Associate target steps to individuals
@@ -673,6 +700,27 @@ plot_prop_below_target_sex <- ggplot(prop_below_target_sex, aes(x = area_type, y
 plot_prop_below_target_sex
 
 
+################################################################################################################################
+#                                                    9. PHYSICAL INACTIVITY                                                    #
+################################################################################################################################
+# The number of people below the WHO recommended physical activity (168 min walk per week)
+WHO_target <- 168 # minutes walking per week
+
+target_inactive <- PRACT_list[["mort"]]  %>% 
+  mutate(nbkm_week = (step - baseline_step) * step_length * 7)  %>%
+  mutate(week_time = nbkm_week * 60 / walk_speed) %>% 
+  mutate(inactive = week_time < WHO_target)  %>% 
+  as_survey_design(ids = ident_ind,
+                   weights = pond_indc)
+
+
+# Proportion of French adult inactive in 2019
+prop_target_inactive <- target_inactive  %>%
+  summarise(perc = 100 * survey_mean(inactive, na.rm = TRUE, vartype = "ci"))
+
+
+
+
 
 ################################################################################################################################
 #                                                       9. EXPORT DATA                                                         #
@@ -688,3 +736,4 @@ export(PRACT_burden, here("output", "Tables", "Best practice", "HIA_best_practic
 export(burden_2019, here("output", "Tables", "Best practice", "HIA_area_2019_1000replicate.xlsx"))
 export(PRACT_burden_add, here("output", "Tables", "Best practice", "HIA_best_practice_added_1000replicate.xlsx"))
 export(prop_below_target, here("output", "Tables", "Best practice", "prop_below_target.xlsx"))
+export(prop_target_inactive, here("output", "Tables", "Best practice", "prop_target_inactive.xlsx"))

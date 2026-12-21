@@ -119,7 +119,7 @@ emp_short_trip <- emp_car_trip %>%
 step_shift_by_ind <- emp_short_trip %>% 
   distinct(ident_ind, ident_dep, .keep_all = TRUE) %>% 
   group_by(ident_ind) %>% 
-  summarise(step_shift = sum(step_commute_jour, na.rm = TRUE), .groups = "drop")
+  summarise(step_shift = sum(step_commute_jour, na.rm = TRUE), .groups = "drop") 
   
 
 emp_short_driver <- emp_short_trip %>% 
@@ -141,6 +141,7 @@ set.seed(123)
 N <- 1000
 
 MODAL_burden_total <- data.frame()
+MODAL_inactive_list <- vector("list", N)
 
 for (i in 1:N) {
   print(paste0("Run ", i))
@@ -161,6 +162,16 @@ for (i in 1:N) {
              step_total = step_commute_jour + step_shift,
              step = pmin(12000, round(step_total / 100) * 100 + baseline_step))     # Round the number of steps to the nearest hundred and baseline at 2000
 
+  MODAL_inactive_list[[i]] <- emp_walk_drive_sample %>%
+    filter(disease == "mort", !is.na(pond_indc)) %>%
+    mutate(inactive = ((nbkm_tot_walking_jour + step_shift * step_length) * 7 * 60 / walk_speed) < WHO_target) %>%
+    as_survey_design(ids = ident_ind, weights = pond_indc) %>%
+    summarise(
+      nb_inactive = survey_total(inactive, na.rm = TRUE),
+      perc = 100 * survey_mean(inactive, na.rm = TRUE, vartype = "ci")
+    ) %>%
+    mutate(run = i)
+
   short_trip_list <- list()
   
   for (dis in dis_vec) {
@@ -178,8 +189,13 @@ for (i in 1:N) {
     mutate(run = i)
   
   MODAL_burden_total <- bind_rows(MODAL_burden_total, burden_run)
+  MODAL_inactive_total <- bind_rows(MODAL_inactive_list)
 }
 
+
+
+# Number of adults below the WHO target in each of the 1,000 replications
+export(MODAL_inactive_total, here("output", "RDS", "Modal shift", "inactive_1000replicate.rds"))
 
 
 # Export HIA outcomes of 1000 replications
@@ -231,8 +247,6 @@ MODAL_burden_total <- import(here("output", "RDS", "Modal shift", "HIA_modal_shi
 
 
 
-
-
 # Import 2019 data
 MODAL_burden <- import(here("output", "Tables", "Modal shift", "HIA_modal_shift_1000replicate.xlsx"))
 burden_2019 <- import(here("output", "Tables", "2019", "HIA_per_disease.xlsx"))
@@ -254,6 +268,32 @@ MODAL_burden_add <- MODAL_burden %>%
            tot_soc_costs_up = tot_soc_costs_up - burden_2019[["tot_soc_costs_up"]])  %>% 
     select(disease, tot_cases, tot_cases_low, tot_cases_up, tot_daly, tot_daly_low, tot_daly_up,
            tot_medic_costs, tot_medic_costs_low, tot_medic_costs_up, tot_soc_costs, tot_soc_costs_low, tot_soc_costs_up)
+
+
+
+
+##############################################################
+#                     PHYSICAL INACTIVITY                    #
+##############################################################
+
+# Import data
+MODAL_inactive_total <- import(here("output", "RDS", "Modal shift", "inactive_1000replicate.rds"))
+
+# Number and proportion of adults below the WHO target after modal shift
+MODAL_inactive_quantiles <- calc_replicate_IC(MODAL_inactive_total, "nb_inactive")
+MODAL_inactive_perc_quantiles <- calc_replicate_IC(MODAL_inactive_total, "perc")
+MODAL_inactive_summary <- tibble(
+  measure = "Adults below WHO target after modal shift",
+  n_2.5 = round(MODAL_inactive_quantiles[["2.5%"]]),
+  n_median = round(MODAL_inactive_quantiles[["50%"]]),
+  n_97.5 = round(MODAL_inactive_quantiles[["97.5%"]]),
+  perc_2.5 = MODAL_inactive_perc_quantiles[["2.5%"]],
+  perc_median = MODAL_inactive_perc_quantiles[["50%"]],
+  perc_97.5 = MODAL_inactive_perc_quantiles[["97.5%"]]
+)
+
+
+
 
 
 
@@ -457,7 +497,7 @@ nb_short_drivers
 
 
 ################################################################################################################################
-#                                                      9. EXPORT DATA                                                          #
+#                                                       9. EXPORT DATA                                                         #
 ################################################################################################################################
 
 ## Plots
@@ -471,3 +511,6 @@ nb_short_drivers
 
   # Total km walked with IC and CO2 emissions prevented with IC
     export(tot_km_CO2, here("output", "Tables", "Modal shift", "modalshift_km_CO2_emit.xlsx"))  
+
+  # Number and proportion of adults below the WHO target after modal shift
+    export(MODAL_inactive_summary, here("output", "Tables", "Modal shift", "inactive_summary.xlsx"))
