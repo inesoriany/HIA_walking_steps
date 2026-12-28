@@ -28,8 +28,11 @@ pacman :: p_load(
 #                                                     2. IMPORT DATA                                                           #
 ################################################################################################################################
 
-# Walkers dataset
+# Walkers dataset with replicated individuals for each disease
 emp_walk <- import(here("data_clean", "EMP_dis_walkers.xlsx"))
+
+# Walkers dataset
+emp_walkers <- import(here("data_clean", "EMP_walkers.xlsx"))
 
 # Walk trips
 emp_walk_trips <- import(here("data_clean", "EMP_walking_trips.xlsx"))
@@ -76,42 +79,80 @@ outcome_vec <- c("tot_cases", "tot_daly", "tot_medic_costs", "tot_soc_costs")
 ################################################################################################################################
 #                                                     4. STEP TARGETS                                                          #
 ################################################################################################################################
-
 ##############################################################
 #                    NO INTERMODAL CHANGE                    #
 ##############################################################
 # Mean intermodal walking distance associated to different modes of transport
-day_mode <- emp_walk_trips  %>% 
-    mutate(nbkm_pond = mdisttot_fin * pond_jour/7, 
-          nbkm_inter_pond = nbkm_intermodal_walk * pond_jour/7)
+day <- emp_walkers  %>% 
+    mutate(nbkm_main_pond = nbkm_main_walk * pond_jour/7, 
+          nbkm_inter_pond = nbkm_intermodal_walk * pond_jour/7, 
+          nbkm_total_pond = nbkm_tot_walking * pond_jour/7)
  
- # Intermodal walk share by mode of transport 
-intermodal_area <- day_mode  %>% 
-   group_by(area_type, mode) %>% 
-   summarise(tot_km = sum(nbkm_pond, na.rm = TRUE),
-             tot_km_intermodal = sum(nbkm_inter_pond, na.rm = TRUE)) %>%
-   mutate(prop_intermodal = tot_km_intermodal / tot_km)  %>% 
+ 
+ # Mean intermodal walk distance by area type
+intermodal_area <- day  %>% 
+   group_by(area_type) %>% 
+   summarise(tot_km = sum(nbkm_total_pond, na.rm = TRUE),
+             tot_km_main = sum(nbkm_main_pond, na.rm = TRUE),
+             tot_km_intermodal = sum(nbkm_inter_pond, na.rm = TRUE), 
+             tot_pond_indc = sum(pond_indc, na.rm = TRUE)) %>%
+   mutate(mean_km_intermodal = tot_km_intermodal / tot_pond_indc,
+          prop_intermodal = tot_km_intermodal / tot_km)  %>% 
+  ungroup()  %>% 
 
   # Associate targets
-   mutate(target_steps = case_when(
+   mutate(target_main = case_when(
      area_type == "urban"     ~ urban_target,
      area_type == "periurban" ~ periurban_target,
      area_type == "rural"     ~ rural_target
-   ))
+   ))  
+
+
+# Target steps calculation 
+target_fixed_intermodal <- intermodal_area  %>% 
+  mutate(target_steps = target_main + (mean_km_intermodal / step_length))
+
+
 
 
 ##############################################################
 #                  MODAL SHARE CONSERVATION                  #
 ##############################################################
+# Mean intermodal walking distance associated to different modes of transport
+day_mode <- emp_walk_trips  %>% 
+    mutate(nbkm_main_pond = mdisttot_fin * pond_jour/7, 
+          nbkm_inter_pond = nbkm_intermodal_walk * pond_jour/7, 
+          nbkm_total_pond = nbkm_tot_walking * pond_jour/7)
+ 
+ 
+# Total intermodal walk distance by area type
+total_intermodal <- day_mode  %>% 
+  group_by(area_type)  %>% 
+  summarise(total_intermodal = sum(nbkm_total_pond, na.rm = TRUE))  
+
+ # Mean intermodal walk distance by area type
+intermodal_area_mode <- day_mode %>%
+  left_join(total_intermodal, by = "area_type") %>%
+  group_by(area_type, mode) %>%
+  summarise(tot_km = sum(nbkm_total_pond, na.rm = TRUE),
+            tot_km_main = sum(nbkm_main_pond, na.rm = TRUE),
+            tot_km_intermodal = sum(nbkm_inter_pond, na.rm = TRUE),
+            tot_pond_indc = sum(pond_indc, na.rm = TRUE),
+            total_intermodal = first(total_intermodal),
+            .groups = "drop") %>%
+  mutate(mean_km_intermodal = tot_km_intermodal / tot_pond_indc,
+         prop_intermodal = tot_km_intermodal / tot_km_main,
+
+    # Associate targets
+         target_main = case_when(
+           area_type == "urban"     ~ urban_target,
+           area_type == "periurban" ~ periurban_target,
+           area_type == "rural"     ~ rural_target
+         ))
 
 
-
-##############################################################
-#                     NUMBER OF TRIPS                        #
-##############################################################
-
-# A SUPPRIMER : Modal share of each mode of transport by area type (ADEME, September 2025 - "Contribution de la marche et du vélo à la décarbonation et à l'amélioration de la qualité de l'air en France")
-intermodal_area <- intermodal_area %>%
+# Modal share of each mode of transport by area type (Part kilométrique - Source : ADEME, September 2025 - "Contribution de la marche et du vélo à la décarbonation et à l'amélioration de la qualité de l'air en France")
+intermodal_area_modal_share <- intermodal_area_mode %>%
   mutate(
     modal_share = case_when(
       area_type == "urban" & mode == "car" ~ 0.53,
@@ -133,39 +174,74 @@ intermodal_area <- intermodal_area %>%
     )
   )
 
-
-# Target steps by area_type : weighted mean of intermodal walking distance by mode of transport
+# Distance for each mode of transport
 mean_day_urban <- 15
 mean_day_periruban <- 22
 mean_day_rural <- 32
-target_steps_area <- intermodal_area %>%
+intermodal_area_modal_share <- intermodal_area_modal_share  %>% 
+  mutate(tot_target_km = modal_share * case_when(
+    area_type == "urban"     ~ mean_day_urban,
+    area_type == "periurban" ~ mean_day_periruban,
+    area_type == "rural"     ~ mean_day_rural
+  ))
+
+# Intermodal walk by mode and area type
+intermodal_area_modal_share <- intermodal_area_modal_share  %>% 
+  mutate(target_intermodal = prop_intermodal * tot_target_km / step_length)
+
+# Target steps calculation 
+target_modal_share <- intermodal_area_modal_share  %>% 
+  group_by(area_type)  %>%
+  mutate(target_steps = target_main + sum(target_intermodal, na.rm = TRUE))
+
+
+
+
+##############################################################
+#                     NUMBER OF TRIPS                        #
+##############################################################
+# Calculer une distance moyenne de marche intermodale par déplacement et par mode de transport et par type de territoire
+intermodal_area_mode
+
+# Number of trips by mode and area type in best practice
+intermodal_area_trips <- intermodal_area_mode %>%
+  mutate(
+    nb_trips = case_when(
+      area_type == "urban" & mode == "car" ~ 0.78,
+      area_type == "urban" & mode == "public_transport" ~ 0.46,
+      area_type == "urban" & mode == "bike" ~ 0.37,
+      area_type == "urban" & mode == "walk" ~ 1.25,
+      area_type == "urban" & mode == "other" ~ 0,
+      area_type == "periurban" & mode == "car" ~ 1.78,
+      area_type == "periurban" & mode == "public_transport" ~ 0.12,
+      area_type == "periurban" & mode == "bike" ~ 0.15,
+      area_type == "periurban" & mode == "walk" ~ 0.75,
+      area_type == "periurban" & mode == "other" ~ 0.01,
+      area_type == "rural" & mode == "car" ~ 2.08,
+      area_type == "rural" & mode == "public_transport" ~ 0.08,
+      area_type == "rural" & mode == "bike" ~ 0.12,
+      area_type == "rural" & mode == "walk" ~ 0.51,
+      area_type == "rural" & mode == "other" ~ 0.03,
+      TRUE ~ NA_real_
+    )
+  )
+
+
+
+# Intermodal walk by mode and area type (fixed intermodal walking distance per trip)
+intermodal_area_trips <- intermodal_area_trips  %>% 
+  mutate(target_intermodal = mean_km_intermodal * nb_trips / step_length)
+
+
+# Target steps by area_type : weighted mean of intermodal walking distance by mode of transport
+target_steps_trips <- intermodal_area_trips %>%
   group_by(area_type) %>%
   summarise(target_steps = case_when(
-    first(area_type) == "urban"     ~ urban_target + sum(prop_intermodal * (modal_share * mean_day_urban) / step_length, na.rm = TRUE),
-    first(area_type) == "periurban" ~ periurban_target + sum(prop_intermodal * (modal_share * mean_day_periruban )/ step_length, na.rm = TRUE),
-    first(area_type) == "rural"     ~ rural_target + sum(prop_intermodal * (modal_share * mean_day_rural) / step_length, na.rm = TRUE)
+    first(area_type) == "urban"     ~ urban_target + sum(mean_km_intermodal * nb_trips / step_length, na.rm = TRUE),
+    first(area_type) == "periurban" ~ periurban_target + sum(mean_km_intermodal * nb_trips / step_length, na.rm = TRUE),
+    first(area_type) == "rural"     ~ rural_target + sum(mean_km_intermodal * nb_trips / step_length, na.rm = TRUE)
   ), .groups = "drop")
 
-
-# Associate target steps to individuals
-urban_target <- target_steps_area %>%
-  filter(area_type == "urban") %>%
-  pull(target_steps)
-
-periurban_target <- target_steps_area %>%
-  filter(area_type == "periurban") %>%
-  pull(target_steps)
-
-rural_target <- target_steps_area %>%
-  filter(area_type == "rural") %>%
-  pull(target_steps)
-
-emp_walk <- emp_walk  %>% 
-  mutate(target_area = case_when(
-    area_type == "urban"     ~ urban_target,
-    area_type == "periurban" ~ periurban_target,
-    area_type == "rural"     ~ rural_target
-  ))
 
 
 
@@ -202,6 +278,8 @@ emp_target_walk <- emp_walk %>%
 
 # Calculate target steps per person for each individual, adjusted by the distribution coefficient and population structure
 emp_target_walk <- emp_target_walk %>%
+left_join(target_steps_trips, by = "area_type") %>%         # Change method of adjusting target steps
+rename(target_area = target_steps)  %>% 
 group_by(area_type, disease) %>%
   mutate(target_ind = rho * target_area * sum(pond_indc, na.rm = TRUE) / sum(pond_indc * rho, na.rm = TRUE)) %>%
   ungroup()
