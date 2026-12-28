@@ -437,37 +437,15 @@ mean_distance_area <- indiv_walkers %>%
 
 
 ## EMP METHODOLOGY
-# Total walked by sex (EMP methodology)
-  # Urban
-  km_urban <- day  %>% 
-    filter(area_type == "urban") %>% 
+ prop_area_emp_method <- day  %>% 
+    group_by(area_type) %>% 
     summarise(tot_km = sum(km_pond, na.rm = TRUE),
+              tot_km_intermodal = sum(km_inter_pond, na.rm = TRUE),
               tot_pond_indc = sum(pond_indc, na.rm = T))  %>% 
-    mutate(mean_km = tot_km / tot_pond_indc)  %>% 
-    mutate(area_type = "urban")
-
-  # Periurban
-  km_periurban <- day  %>% 
-    filter(area_type == "periurban") %>%
-    summarise(tot_km = sum(km_pond, na.rm = TRUE),
-              tot_pond_indc = sum(pond_indc, na.rm = T))  %>% 
-    mutate(mean_km = tot_km / tot_pond_indc)  %>% 
-    mutate(area_type = "periurban")
-
-
-  # Rural
-  km_rural <- day  %>% 
-    filter(area_type == "rural") %>% 
-    summarise(tot_km = sum(km_pond, na.rm = TRUE),
-              tot_pond_indc = sum(pond_indc, na.rm = T))  %>% 
-    mutate(mean_km = tot_km / tot_pond_indc) %>% 
-    mutate(area_type = "rural")
-
-
-  # Proportion of distances walked by each sex
-  prop_area_emp_method <- bind_rows(km_urban, km_periurban, km_rural) %>%
-    mutate(mean_step = mean_km / step_length)  %>% 
-    mutate(proportion = tot_km / sum(tot_km)) 
+    mutate(mean_km = tot_km / tot_pond_indc,
+          mean_step = mean_km / step_length,
+          mean_km_intermodal = tot_km_intermodal / tot_pond_indc,
+          proportion = tot_km / sum(tot_km))
 
 
 
