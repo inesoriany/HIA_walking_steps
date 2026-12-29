@@ -688,7 +688,7 @@ SENSI_data <- bind_rows(HIA_main, HIA_DRF, HIA_baseline, HIA_age)  %>%
 labels_analysis <- c(
   "main" = "Main Analysis",
   "sc1"  = "Alternative DRF",
-  "sc2" = "Change of baseline (include leisure walk)",
+  "sc2" = "Change of baseline (3,000 steps)",
   "sc3" = "Age limit < 75 years"
 )
 
