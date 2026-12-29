@@ -278,7 +278,7 @@ emp_target_walk <- emp_walk %>%
 
 # Calculate target steps per person for each individual, adjusted by the distribution coefficient and population structure
 emp_target_walk <- emp_target_walk %>%
-left_join(target_steps_trips, by = "area_type") %>%         # Change method of adjusting target steps
+left_join(target_fixed_intermodal, by = "area_type") %>%         # Change method of adjusting target steps
 rename(target_area = target_steps)  %>% 
 group_by(area_type, disease) %>%
   mutate(target_ind = rho * target_area * sum(pond_indc, na.rm = TRUE) / sum(pond_indc * rho, na.rm = TRUE)) %>%
@@ -343,7 +343,7 @@ PRACT_burden_total <- HIA_burden_total(scenario = "intervention",
 
 
 # Export : Table of HIA outcomes per simulation
-export(PRACT_burden_total, here("output", "RDS", "Best practice", "HIA_best_practice_1000replicate.rds"))
+export(PRACT_burden_total, here("output", "RDS", "Best practice", "Fixed intermodal target", "HIA_best_practice_1000replicate.rds"))
 
 
 
@@ -354,7 +354,7 @@ export(PRACT_burden_total, here("output", "RDS", "Best practice", "HIA_best_prac
 ################################################################################################################################
 
 # Import data
-PRACT_burden_total <- import(here("output", "RDS", "Best practice", "HIA_best_practice_1000replicate.rds"))
+PRACT_burden_total <- import(here("output", "RDS", "Best practice", "Fixed intermodal target", "HIA_best_practice_1000replicate.rds"))
 
 
 ##############################################################
@@ -537,7 +537,7 @@ burden_2019 <- bind_rows(burden_per_area,
 
 # Import data
 burden_2019 <- import(here("output", "Tables", "Best practice", "HIA_area_2019_1000replicate.xlsx"))
-PRACT_burden <- import(here("output", "Tables", "Best practice", "HIA_best_practice_1000replicate.xlsx"))
+PRACT_burden <- import(here("output", "Tables", "Best practice", "HIA_best_practice_1000replicate.xlsx"))    # Method of adjustment !
 
 
 # Incremental benefits
