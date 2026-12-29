@@ -304,14 +304,14 @@ reduction_risk <- function(data_list, dis_vec) {
 
 
 
-# FUNCTION reduction_risk_scenario : Calculate reduction of RR compared to counterfactual scenario
+# FUNCTION reduction_risk_scenario : Calculate reduction of RR compared to 2019 situation
   # set.seed()
 reduction_risk_scenario <- function(data_list, dis_vec) {
 
   rr2000 <- 1
   for (dis in dis_vec) {
     dis_data <- data_list[[dis]] %>%
-      mutate(reduction_risk = (rr2000 - rr_scenario) / rr_2019)
+      mutate(reduction_risk = 1 - (rr_scenario / rr_2019))
     data_list[[dis]] <- dis_data
   }
 
@@ -319,7 +319,7 @@ reduction_risk_scenario <- function(data_list, dis_vec) {
 }
 
 
-# FUNCTION reduction_risk_baseline : Calculate reduction of RR compared to a differentcounterfactual scenario
+# FUNCTION reduction_risk_baseline : Calculate reduction of RR compared to a different counterfactual scenario
   # set.seed()
 reduction_risk_baseline <- function(data_list, dis_vec) {
 
