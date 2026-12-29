@@ -206,9 +206,15 @@ ic95_rr <- rr_table_interpolated %>%
   ungroup()
 
 
+# Add RR baseline
+rr_distrib_table <- rr_table_interpolated %>%
+  mutate(rr_baseline = 1)
+
+
+
 # Export data
 export(rr_central_table, here("data_clean", "Diseases", "DRF", "rr_central_interpolated.rds"))
-export(rr_table_interpolated, here("data_clean", "Diseases", "DRF", "rr_sim_interpolated.rds"))
+export(rr_distrib_table, here("data_clean", "Diseases", "DRF", "rr_sim_interpolated.rds"))
 export(ic95_rr, here("data_clean", "Diseases", "DRF", "rr_interpolated_mean.csv"))
 
 
@@ -219,7 +225,7 @@ export(ic95_rr, here("data_clean", "Diseases", "DRF", "rr_interpolated_mean.csv"
 
 # Import data
 rr_central_table <- import(here("data_clean", "Diseases", "DRF", "rr_central_interpolated.rds"))
-rr_table_interpolated <- import(here("data_clean", "Diseases", "DRF", "rr_sim_interpolated.rds"))
+rr_distrib_table <- import(here("data_clean", "Diseases", "DRF", "rr_sim_interpolated.rds"))
 ic95_rr <- import(here("data_clean", "Diseases", "DRF", "rr_interpolated_mean.csv"))
 
 
@@ -231,7 +237,7 @@ ic95_rr <- import(here("data_clean", "Diseases", "DRF", "rr_interpolated_mean.cs
   plot(graph_drf_central_mort)
   
   # Simulated RR normal distributions
-  graph_drf_sim_mort <- graph_sim_DRF("mort", rr_table_interpolated)
+  graph_drf_sim_mort <- graph_sim_DRF("mort", rr_distrib_table)
   plot(graph_drf_sim_mort)
 
   # RR mean and IC95 points
@@ -247,7 +253,7 @@ ic95_rr <- import(here("data_clean", "Diseases", "DRF", "rr_interpolated_mean.cs
   plot(graph_drf_central_cvd)
   
   # Simulated RR normal distributions
-  graph_drf_sim_cvd <- graph_sim_DRF ("cvd", rr_table_interpolated)
+  graph_drf_sim_cvd <- graph_sim_DRF ("cvd", rr_distrib_table)
   plot(graph_drf_sim_cvd)
 
   # RR mean and IC95 points
@@ -263,7 +269,7 @@ ic95_rr <- import(here("data_clean", "Diseases", "DRF", "rr_interpolated_mean.cs
   plot(graph_drf_central_cancer)
   
   # Simulated RR normal distributions
-  graph_drf_sim_cancer <- graph_sim_DRF ("cancer", rr_table_interpolated)
+  graph_drf_sim_cancer <- graph_sim_DRF ("cancer", rr_distrib_table)
   plot(graph_drf_sim_cancer)
 
   # RR mean and IC95 points
@@ -279,7 +285,7 @@ ic95_rr <- import(here("data_clean", "Diseases", "DRF", "rr_interpolated_mean.cs
   plot(graph_drf_central_diab2)
   
   # Simulated RR normal distributions
-  graph_drf_sim_diab2 <- graph_sim_DRF ("diab2", rr_table_interpolated)
+  graph_drf_sim_diab2 <- graph_sim_DRF ("diab2", rr_distrib_table)
   plot(graph_drf_sim_diab2)
 
   # RR mean and IC95 points
@@ -294,7 +300,7 @@ ic95_rr <- import(here("data_clean", "Diseases", "DRF", "rr_interpolated_mean.cs
   plot(graph_drf_central_dem)
   
   # Simulated RR normal distributions
-  graph_drf_sim_dem <- graph_sim_DRF ("dem", rr_table_interpolated)
+  graph_drf_sim_dem <- graph_sim_DRF ("dem", rr_distrib_table)
   plot(graph_drf_sim_dem)
 
   # RR mean and IC95 points
@@ -309,7 +315,7 @@ ic95_rr <- import(here("data_clean", "Diseases", "DRF", "rr_interpolated_mean.cs
   plot(graph_drf_central_dep)
   
   # Simulated RR normal distributions
-  graph_drf_sim_dep <- graph_sim_DRF ("dep", rr_table_interpolated)
+  graph_drf_sim_dep <- graph_sim_DRF ("dep", rr_distrib_table)
   plot(graph_drf_sim_dep)
 
   # RR mean and IC95 points

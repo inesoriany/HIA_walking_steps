@@ -226,7 +226,7 @@ export(alt_burden_total, here("output", "RDS", "Sensitivity analyses", "HIA_DRF_
 
 
 ################################################################################################################################
-#                                            5. HEALTH IMPACT ASSESSMENT - baseline                                            #
+#                                         5. HEALTH IMPACT ASSESSMENT - counterfactual                                         #
 ################################################################################################################################
 
 ##############################################################
@@ -320,7 +320,7 @@ export(DRF_burden, here("output", "Tables", "Sensitivity analyses", "HIA_DRF_sen
 
 ################################################################################################################################
 ################################################################################################################################
-#                                        CHANGE OF COUNTERFACTUAL (include leisure walk)                                       #
+#                                             CHANGE OF COUNTERFACTUAL (3,000 steps)                                           #
 ################################################################################################################################
 ################################################################################################################################
 
@@ -329,8 +329,7 @@ export(DRF_burden, here("output", "Tables", "Sensitivity analyses", "HIA_DRF_sen
 ################################################################################################################################
 
 # Baseline
-new_baseline_step <- 3000
-# new_baseline_step <- round((2000 + 1.2 / step_length)/100) *100     # 1200m per day of leisure walk (ADEME, Rapport "Mobilité à pied et bilan socio-économique de la marche", Sept. 2025)
+new_baseline_step <- 2000
 
 
 
@@ -352,7 +351,7 @@ rr_baseline_values <- rr_distrib_table %>%
   rename(rr_baseline = rr_interpolated)
 
 rr_new_baseline_table <- rr_distrib_table %>%
-  left_join(rr_baseline_values, by = c("simulation_id", "disease"))
+  left_join(rr_baseline_values  %>% select(-c("rr_baseline")), by = c("simulation_id", "disease"))
 
 
 
@@ -385,14 +384,14 @@ for (dis in dis_vec) {
 # Total of prevented burden of each disease for each simulation 
 set.seed(123)
 baseline_burden_total <- HIA_burden_total(
-                                 scenario = "new_baseline",
+                                 scenario = "current",
                                  baseline_replicate_list, 
                                  calc_HIA_replicate, 
                                  incidence_distrib_table, prevalence_distrib_table, duration_distrib_table, rr_new_baseline_table, dw_distrib_table,
                                  dis_vec, 
                                  prop_relapse, dep_recovery, vsl, 
                                  group = NULL,
-                                 N = 1000)
+                                 N = 10)
  
 
 # Export : Table of HIA outcomes per simulation
@@ -462,6 +461,7 @@ export(baseline_burden, here("output", "Tables", "Sensitivity analyses", "HIA_ba
 
 # Diseases considered
 dis_vec <- c("mort", "cancer", "cvd", "diab2", "dem", "dep")
+
 
 ################################################################################################################################
 #                                                    2. DATA PREPARATION                                                       #
