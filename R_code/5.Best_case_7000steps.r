@@ -113,7 +113,7 @@ BEST_burden_total <- HIA_burden_total(scenario = "intervention",
                                  dis_vec, 
                                  prop_relapse, dep_recovery, vsl, 
                                  group = NULL,
-                                 N = 1000)
+                                 N = 10)
 
   
 # Export : Table of HIA outcomes per simulation
@@ -156,6 +156,28 @@ BEST_burden_age_total <- HIA_burden_total(scenario = "intervention",
 
 # Export : Table of HIA outcomes per simulation
 export(BEST_burden_age_total, here("output", "RDS", "7000 steps", "HIA_age_7000steps_1000replicate.rds"))
+
+
+
+################################################################################################################################
+#                                       4. HEALTH IMPACT ASSESSMENT - Incremental effect                                       #
+################################################################################################################################
+# Total of prevented burden of each disease for each simulation 
+set.seed(123) 
+BEST_burden_add_total <- HIA_burden_total(scenario = "intervention_add",
+                                 BEST_replicate_list, 
+                                 calc_HIA_replicate, 
+                                 incidence_distrib_table, prevalence_distrib_table, duration_distrib_table, rr_distrib_table, dw_distrib_table, 
+                                 dis_vec, 
+                                 prop_relapse, dep_recovery, vsl, 
+                                 group = NULL,
+                                 N = 1000)
+
+  
+# Export : Table of HIA outcomes per simulation
+export(BEST_burden_add_total, here("output", "RDS", "7000 steps", "HIA_added_7000steps_1000replicate.rds"))
+
+
 
 
 
@@ -204,28 +226,41 @@ BEST_burden_total <- import(here("output", "RDS", "7000 steps", "HIA_7000steps_1
 
 
 
+##############################################################
+#                  INCREMENTAL BENEFITS                      #
+##############################################################
 
 # Import data
-burden_2019 <- import(here("output", "Tables", "2019", "HIA_per_disease.xlsx"))
-BEST_burden <- import(here("output", "Tables", "7000 steps", "HIA_7000steps_1000replicate.xlsx"))
+BEST_burden_add_total <- import(here("output", "RDS", "7000 steps", "HIA_added_7000steps_1000replicate.rds"))
 
 
-# Incremental benefits
-BEST_burden_add <- BEST_burden %>% 
-    mutate(tot_cases = tot_cases - burden_2019[["tot_cases"]],
-           tot_cases_low = tot_cases_low - burden_2019[["tot_cases_low"]], 
-           tot_cases_up = tot_cases_up - burden_2019[["tot_cases_up"]],
-           tot_daly = tot_daly - burden_2019[["tot_daly"]],
-           tot_daly_low = tot_daly_low - burden_2019[["tot_daly_low"]],
-           tot_daly_up = tot_daly_up - burden_2019[["tot_daly_up"]],
-           tot_medic_costs = tot_medic_costs - burden_2019[["tot_medic_costs"]],
-           tot_medic_costs_low = tot_medic_costs_low - burden_2019[["tot_medic_costs_low"]],
-           tot_medic_costs_up = tot_medic_costs_up - burden_2019[["tot_medic_costs_up"]],
-           tot_soc_costs = tot_soc_costs - burden_2019[["tot_soc_costs"]],
-           tot_soc_costs_low = tot_soc_costs_low - burden_2019[["tot_soc_costs_low"]],
-           tot_soc_costs_up = tot_soc_costs_up - burden_2019[["tot_soc_costs_up"]])  %>% 
-    select(disease, tot_cases, tot_cases_low, tot_cases_up, tot_daly, tot_daly_low, tot_daly_up,
-           tot_medic_costs, tot_medic_costs_low, tot_medic_costs_up, tot_soc_costs, tot_soc_costs_low, tot_soc_costs_up)
+# --------------------------------------
+# MONTE-CARLO
+# --------------------------------------
+# IC95 and median 
+  # Per disease
+  set.seed(123)
+  BEST_burden_per_disease_add <- HIA_burden_IC(BEST_burden_add_total, dis_vec, outcome_vec, calc_replicate_IC) 
+
+
+  # Total for morbidity
+  BEST_burden_morbidity_add <- BEST_burden_per_disease_add %>%
+    filter(!disease %in% c("mort", "dep")) %>%
+    summarise(across(where(is.numeric), 
+                     ~ sum(.x, na.rm = TRUE) )) %>%
+    mutate(disease = "Chronic diseases") %>%
+    select(disease, everything()) 
+  
+  
+  # Total for all diseases
+  BEST_burden_global_add <- BEST_burden_per_disease_add %>%
+    summarise(across(where(is.numeric), 
+                     ~ sum(.x, na.rm = TRUE) )) %>%
+    mutate(disease = "All") %>%
+    select(disease, everything()) 
+  
+  # Gather results
+  BEST_burden_add <- bind_rows(BEST_burden_per_disease_add, BEST_burden_morbidity_add, BEST_burden_global_add)
 
 
 

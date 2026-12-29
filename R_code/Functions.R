@@ -303,7 +303,21 @@ reduction_risk <- function(data_list, dis_vec) {
   # set.seed()
 reduction_risk_scenario <- function(data_list, dis_vec) {
 
-  rr2000 <- 1
+rr_baseline <- 1
+  for (dis in dis_vec) {
+    dis_data <- data_list[[dis]] %>%
+      mutate(reduction_risk = (rr_baseline - rr_scenario) / rr_2019)
+    data_list[[dis]] <- dis_data
+  }
+
+  return(data_list)
+}
+
+
+# FUNCTION reduction_risk_scenario_add : Calculate reduction of RR compared to 2019 situation (incremental effect)
+  # set.seed()
+reduction_risk_scenario_add <- function(data_list, dis_vec) {
+
   for (dis in dis_vec) {
     dis_data <- data_list[[dis]] %>%
       mutate(reduction_risk = 1 - (rr_scenario / rr_2019))
@@ -503,6 +517,30 @@ calc_HIA_replicate <- function(scenario = NULL, data_list, incidence_distrib_tab
         group_columns = "step"
       )
       data_list <- reduction_risk_scenario(data_list = data_list, dis_vec = dis_vec)
+
+    }
+
+    # Intervention scenario (incremental impact)
+    if (scenario == "intervention_add") {
+      rr_2019_distrib_table <- rr_distrib_table %>%
+        rename(step_2019 = step)
+      data_list <- value_associate(
+        data_list = data_list,
+        distrib_table = rr_2019_distrib_table,
+        dis_vec = dis_vec,
+        variable = "rr_2019",
+        source_column = "rr_interpolated",
+        group_columns = "step_2019"
+      )
+      data_list <- value_associate(
+        data_list = data_list,
+        distrib_table = rr_distrib_table,
+        dis_vec = dis_vec,
+        variable = "rr_scenario",
+        source_column = "rr_interpolated",
+        group_columns = "step"
+      )
+      data_list <- reduction_risk_scenario_add(data_list = data_list, dis_vec = dis_vec)
 
     }
 

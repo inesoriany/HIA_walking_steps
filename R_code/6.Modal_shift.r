@@ -203,6 +203,63 @@ export(MODAL_burden_total, here("output", "RDS", "Modal shift", "HIA_modal_shift
 
 
 
+################################################################################################################################
+#                                       7. HEALTH IMPACT ASSESSMENT - Incremental effect                                       #
+################################################################################################################################
+
+set.seed(123)
+
+N <- 1000
+
+MODAL_burden_add_total <- data.frame()
+
+for (i in 1:N) {
+  print(paste0("Run ", i))
+  
+  sampled_ids <- emp_short_driver %>%
+    distinct(ident_ind) %>%
+    ungroup() %>%
+    slice_sample(prop = perc) %>%
+    pull(ident_ind)
+
+  emp_driver_sample <- emp_short_driver %>%
+      filter(ident_ind %in% sampled_ids)
+
+  emp_walk_drive_sample <- emp_walkers  %>% 
+      left_join(emp_driver_sample  %>% select(ident_ind, disease, step_shift, short_car), by = c("ident_ind", "disease"))  %>% 
+      replace_na(list(step_shift = 0))  %>%
+      mutate(step_2019 = pmin(12000, round(step_commute_jour/ 100) * 100 + baseline_step),
+             step_total = step_commute_jour + step_shift,
+             step = pmin(12000, round(step_total / 100) * 100 + baseline_step))     # Round the number of steps to the nearest hundred and baseline at 2000
+
+
+  short_trip_list <- list()
+  
+  for (dis in dis_vec) {
+    emp_dis_sample <- emp_walk_drive_sample %>%
+      filter(disease == dis)
+
+    short_trip_list[[dis]] <- emp_dis_sample
+  }
+  
+  burden_add_run <- HIA_burden_total(scenario = "intervention_add", 
+                short_trip_list, 
+                calc_HIA_replicate,
+                incidence_distrib_table, prevalence_distrib_table, duration_distrib_table, rr_distrib_table, dw_distrib_table,
+                dis_vec, prop_relapse, dep_recovery, vsl, NULL, 1, FALSE) %>%
+    mutate(run = i)
+  
+  MODAL_burden_add_total <- bind_rows(MODAL_burden_add_total, burden_add_run)
+}
+
+
+
+# Export incremental HIA outcomes of 1000 replications
+export(MODAL_burden_add_total, here("output", "RDS", "Modal shift", "HIA_added_modal_shift_1000replicate.rds"))
+
+
+
+
 
 ################################################################################################################################
 #                         5. IC and MEDIAN - TOTAL BURDEN: PREVENTED CASES, DALY, MEDICAL, SOCIAL COSTS                        #
@@ -247,27 +304,41 @@ MODAL_burden_total <- import(here("output", "RDS", "Modal shift", "HIA_modal_shi
 
 
 
-# Import 2019 data
-MODAL_burden <- import(here("output", "Tables", "Modal shift", "HIA_modal_shift_1000replicate.xlsx"))
-burden_2019 <- import(here("output", "Tables", "2019", "HIA_per_disease.xlsx"))
+##############################################################
+#             PER DISEASES (Incremental effect)              #
+##############################################################
+
+# Import data
+MODAL_burden_add_total <- import(here("output", "RDS", "Modal shift", "HIA_added_modal_shift_1000replicate.rds"))
 
 
-# Additional gains of the modal shift scenario
-MODAL_burden_add <- MODAL_burden %>% 
-    mutate(tot_cases = tot_cases - burden_2019[["tot_cases"]],
-           tot_cases_low = tot_cases_low - burden_2019[["tot_cases_low"]], 
-           tot_cases_up = tot_cases_up - burden_2019[["tot_cases_up"]],
-           tot_daly = tot_daly - burden_2019[["tot_daly"]],
-           tot_daly_low = tot_daly_low - burden_2019[["tot_daly_low"]],
-           tot_daly_up = tot_daly_up - burden_2019[["tot_daly_up"]],
-           tot_medic_costs = tot_medic_costs - burden_2019[["tot_medic_costs"]],
-           tot_medic_costs_low = tot_medic_costs_low - burden_2019[["tot_medic_costs_low"]],
-           tot_medic_costs_up = tot_medic_costs_up - burden_2019[["tot_medic_costs_up"]],
-           tot_soc_costs = tot_soc_costs - burden_2019[["tot_soc_costs"]],
-           tot_soc_costs_low = tot_soc_costs_low - burden_2019[["tot_soc_costs_low"]],
-           tot_soc_costs_up = tot_soc_costs_up - burden_2019[["tot_soc_costs_up"]])  %>% 
-    select(disease, tot_cases, tot_cases_low, tot_cases_up, tot_daly, tot_daly_low, tot_daly_up,
-           tot_medic_costs, tot_medic_costs_low, tot_medic_costs_up, tot_soc_costs, tot_soc_costs_low, tot_soc_costs_up)
+# --------------------------------------
+# MONTE-CARLO
+# --------------------------------------
+# IC95 and median 
+  # Per disease
+  set.seed(123)
+  MODAL_burden_per_disease_add <- HIA_burden_IC(MODAL_burden_add_total, dis_vec, outcome_vec, calc_replicate_IC) 
+
+
+  # Total for morbidity
+  MODAL_burden_morbidity_add <- MODAL_burden_per_disease_add %>%
+    filter(disease != c("mort", "dep")) %>% 
+    summarise(across(where(is.numeric), 
+                     ~ sum(.x, na.rm = TRUE) )) %>%
+    mutate(disease = "Chronic diseases") %>%
+    select(disease, everything()) 
+  
+  
+  # Total for all diseases
+  MODAL_burden_global_add <- MODAL_burden_per_disease_add %>%
+    summarise(across(where(is.numeric), 
+                     ~ sum(.x, na.rm = TRUE) )) %>%
+    mutate(disease = "All") %>%
+    select(disease, everything()) 
+  
+  # Gather results
+  MODAL_burden_add <- bind_rows(MODAL_burden_per_disease_add, MODAL_burden_morbidity_add, MODAL_burden_global_add)
 
 
 

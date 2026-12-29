@@ -294,7 +294,7 @@ group_by(area_type, disease) %>%
 ###########################################################################################################################################################################
 
 ################################################################################################################################
-#                                                   5. DATA PREPARATION                                                        #
+#                                                   6. DATA PREPARATION                                                        #
 ################################################################################################################################
 
 # Initialization
@@ -327,7 +327,7 @@ for (dis in dis_vec) {
 
   
 ###############################################################################################################################
-#                                              6. HEALTH IMPACT ASSESSMENT                                                    #
+#                                              7. HEALTH IMPACT ASSESSMENT                                                    #
 ###############################################################################################################################
 
 # Total of prevented burden of each disease per area type for each simulation 
@@ -350,7 +350,7 @@ export(PRACT_burden_total, here("output", "RDS", "Best practice", "Fixed intermo
 
 
 ################################################################################################################################
-#                                   7. HIA OUTCOMES : Total of prevented cases, DALY, costs                                    #
+#                                   8. HIA OUTCOMES : Total of prevented cases, DALY, costs                                    #
 ################################################################################################################################
 
 # Import data
@@ -424,7 +424,7 @@ PRACT_burden <- bind_rows(PRACT_burden_per_area,
 ###########################################################################################################################################################################
 
 ################################################################################################################################
-#                                                   5. DATA PREPARATION                                                        #
+#                                                   6. DATA PREPARATION                                                        #
 ################################################################################################################################
 
 # Initialization
@@ -446,7 +446,7 @@ for (dis in dis_vec) {
   #mutate(simulated_prevalence = 0)
 
 ################################################################################################################################
-#                                                6. HEALTH IMPACT ASSESSMENT                                                   #
+#                                                7. HEALTH IMPACT ASSESSMENT                                                   #
 ################################################################################################################################
 # Total of prevented burden of each disease per area type for each simulation 
 set.seed(123)
@@ -466,7 +466,7 @@ export(burden_2019_total, here("output", "RDS", "2019", "HIA_area_2019_1000repli
 
 
 ################################################################################################################################
-#                         7. IC and MEDIAN - TOTAL BURDEN: PREVENTED CASES, DALY, MEDICAL, SOCIAL COSTS                        #
+#                         8. IC and MEDIAN - TOTAL BURDEN: PREVENTED CASES, DALY, MEDICAL, SOCIAL COSTS                        #
 ################################################################################################################################
 
 # Import data
@@ -535,31 +535,96 @@ burden_2019 <- bind_rows(burden_per_area,
 ###########################################################################################################################################################################
 ###########################################################################################################################################################################
 
-# Import data
-burden_2019 <- import(here("output", "Tables", "Best practice", "HIA_area_2019_1000replicate.xlsx"))
-PRACT_burden <- import(here("output", "Tables", "Best practice", "HIA_best_practice_1000replicate.xlsx"))    # Method of adjustment !
+################################################################################################################################
+#                                       7. HEALTH IMPACT ASSESSMENT - Incremental effect                                       #
+################################################################################################################################
+set.seed(123)
+PRACT_burden_add_total <- HIA_burden_total(scenario = "intervention_add",
+                                       PRACT_list,
+                                       calc_HIA_replicate,
+                                       incidence_distrib_table, prevalence_distrib_table, duration_distrib_table, rr_distrib_table, dw_distrib_table,
+                                       dis_vec,
+                                       prop_relapse, dep_recovery, vsl,
+                                       group = "area_type",
+                                       N = 1000)
 
 
-# Incremental benefits
-PRACT_burden_add <- PRACT_burden %>% 
-    mutate(tot_cases = tot_cases - burden_2019[["tot_cases"]],
-           tot_cases_low = tot_cases_low - burden_2019[["tot_cases_low"]], 
-           tot_cases_up = tot_cases_up - burden_2019[["tot_cases_up"]],
-           tot_daly = tot_daly - burden_2019[["tot_daly"]],
-           tot_daly_low = tot_daly_low - burden_2019[["tot_daly_low"]],
-           tot_daly_up = tot_daly_up - burden_2019[["tot_daly_up"]],
-           tot_medic_costs = tot_medic_costs - burden_2019[["tot_medic_costs"]],
-           tot_medic_costs_low = tot_medic_costs_low - burden_2019[["tot_medic_costs_low"]],
-           tot_medic_costs_up = tot_medic_costs_up - burden_2019[["tot_medic_costs_up"]],
-           tot_soc_costs = tot_soc_costs - burden_2019[["tot_soc_costs"]],
-           tot_soc_costs_low = tot_soc_costs_low - burden_2019[["tot_soc_costs_low"]],
-           tot_soc_costs_up = tot_soc_costs_up - burden_2019[["tot_soc_costs_up"]])  %>% 
-    select(disease, area_type, tot_cases, tot_cases_low, tot_cases_up, tot_daly, tot_daly_low, tot_daly_up,
-           tot_medic_costs, tot_medic_costs_low, tot_medic_costs_up, tot_soc_costs, tot_soc_costs_low, tot_soc_costs_up)
+# Export : Table of HIA outcomes per simulation
+export(PRACT_burden_add_total, here("output", "RDS", "Best practice", "Fixed intermodal target", "HIA_added_best_practice_1000replicate.rds"))
+
+
 
 
 ################################################################################################################################
-#                                                     8. VISUALIZATION                                                         #
+#                                   8. HIA OUTCOMES : Total of prevented cases, DALY, costs                                    #
+################################################################################################################################
+
+# Import data
+PRACT_burden_add_total <- import(here("output", "RDS", "Best practice", "Fixed intermodal target", "HIA_added_best_practice_1000replicate.rds"))
+
+
+##############################################################
+#                        PER DISEASE                         #
+##############################################################
+
+# --------------------------------------
+# MONTE-CARLO
+# --------------------------------------
+
+# Prevented diseases per area type
+set.seed(123)
+PRACT_burden_per_area_add <- HIA_burden_IC(PRACT_burden_add_total, dis_vec, outcome_vec, calc_replicate_IC)
+
+
+# Total for morbidity
+PRACT_burden_morbidity_add <- PRACT_burden_per_area_add %>%
+  filter(!disease %in% c("mort", "dep")) %>%
+  summarise(across(where(is.numeric),
+                   ~ sum(.x, na.rm = TRUE)), .groups = "drop") %>%
+  mutate(disease = "Chronic diseases",
+         area_type = "All") %>%
+  select(disease, area_type, everything()) 
+
+
+# Total per disease without area_type stratification
+PRACT_burden_by_disease_add <- PRACT_burden_per_area_add %>%
+  group_by(disease) %>%
+  summarise(across(where(is.numeric),
+                   ~ sum(.x, na.rm = TRUE)), .groups = "drop") %>%
+  mutate(area_type = "All") %>%
+  select(disease, area_type, everything())
+
+
+# Total for all diseases by area_type
+PRACT_burden_by_area_add <- PRACT_burden_per_area_add %>%
+  group_by(area_type) %>%
+  summarise(across(where(is.numeric),
+                   ~ sum(.x, na.rm = TRUE)), .groups = "drop") %>%
+  mutate(disease = "All") %>%
+  select(disease, area_type, everything())
+
+
+# Total for all diseases across all area types
+PRACT_burden_global_add <- PRACT_burden_per_area_add %>%
+  summarise(across(where(is.numeric),
+                   ~ sum(.x, na.rm = TRUE)), .groups = "drop") %>%
+  mutate(disease = "All",
+         area_type = "All") %>%
+  select(disease, area_type, everything())
+
+
+# Gather results
+PRACT_burden_add <- bind_rows(PRACT_burden_per_area_add,
+                          PRACT_burden_by_disease_add,
+                          PRACT_burden_by_area_add,
+                          PRACT_burden_global_add,
+                          PRACT_burden_morbidity_add)
+
+
+
+
+################################################################################################################################
+#                                                     9. VISUALIZATION                                                         #
 ################################################################################################################################
 
 # Plot : Cases prevented by disease and area type
@@ -810,8 +875,15 @@ ggsave(here("output", "Plots", "Best practice", "prop_below_target_age.png"), pl
 ggsave(here("output", "Plots", "Best practice", "prop_below_target_sex.png"), plot = plot_prop_below_target_sex)
 
 # Tables
-export(PRACT_burden, here("output", "Tables", "Best practice", "HIA_best_practice_1000replicate.xlsx"))
-export(burden_2019, here("output", "Tables", "Best practice", "HIA_area_2019_1000replicate.xlsx"))
-export(PRACT_burden_add, here("output", "Tables", "Best practice", "HIA_best_practice_added_1000replicate.xlsx"))
-export(prop_below_target, here("output", "Tables", "Best practice", "prop_below_target.xlsx"))
-export(prop_target_inactive, here("output", "Tables", "Best practice", "prop_target_inactive.xlsx"))
+  # Targets
+  export(target_steps_trips, here("output", "Tables", "Best practice", "Targets", "target_steps_nb_trips.xlsx"))
+  export(target_modal_share, here("output", "Tables", "Best practice", "Targets", "target_steps_modal_share.xlsx"))
+  export(target_fixed_intermodal, here("output", "Tables", "Best practice", "Targets", "target_fixed_intermodal.xlsx"))
+  
+
+  # Results
+  export(PRACT_burden, here("output", "Tables", "Best practice", "HIA_best_practice_1000replicate.xlsx"))
+  export(burden_2019, here("output", "Tables", "Best practice", "HIA_area_2019_1000replicate.xlsx"))
+  export(PRACT_burden_add, here("output", "Tables", "Best practice", "HIA_best_practice_added_1000replicate.xlsx"))
+  export(prop_below_target, here("output", "Tables", "Best practice", "prop_below_target.xlsx"))
+  export(prop_target_inactive, here("output", "Tables", "Best practice", "prop_target_inactive.xlsx"))
