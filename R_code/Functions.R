@@ -288,17 +288,12 @@ incid_prev_replicate = function(data_list, incid_prev_distrib_table, dis_vec,
   # set.seed()
 reduction_risk <- function(data_list, dis_vec) {
 
-  rr2000 <- 1
   for (dis in dis_vec) {
-      
-      dis_data <- data_list[[dis]]
-      
-      # 5. Disease reduction risk
-      dis_data <- dis_data %>%
-        mutate(reduction_risk = rr2000/rr_2019 - 1)
-
-    data_list[[dis]] <- dis_data 
+    dis_data <- data_list[[dis]] %>%
+      mutate(reduction_risk = rr_baseline/rr_2019 - 1)
+    data_list[[dis]] <- dis_data
   }
+
   return(data_list)
 }
 
@@ -317,21 +312,6 @@ reduction_risk_scenario <- function(data_list, dis_vec) {
 
   return(data_list)
 }
-
-
-# FUNCTION reduction_risk_baseline : Calculate reduction of RR compared to a different counterfactual scenario
-  # set.seed()
-reduction_risk_baseline <- function(data_list, dis_vec) {
-
-  for (dis in dis_vec) {
-    dis_data <- data_list[[dis]] %>%
-      mutate(reduction_risk = rr_baseline/rr_2019 - 1)
-    data_list[[dis]] <- dis_data
-  }
-
-  return(data_list)
-}
-
 
 
 
@@ -476,6 +456,20 @@ calc_HIA_replicate <- function(scenario = NULL, data_list, incidence_distrib_tab
 
     # HIA in 2019
     if (scenario == "current") {
+      rr_baseline_distrib_table <- rr_distrib_table %>%
+        distinct(disease, simulation_id, rr_baseline)
+      rr_2019_distrib_table <- rr_distrib_table %>%
+        rename(step_2019 = step)
+
+      data_list <- value_associate(
+        data_list = data_list,
+        distrib_table = rr_baseline_distrib_table,
+        dis_vec = dis_vec,
+        variable = "rr_baseline",
+        source_column = "rr_baseline",
+        group_columns = NULL
+      )
+
       data_list <- value_associate(
         data_list = data_list,
         distrib_table = rr_distrib_table,
@@ -484,7 +478,7 @@ calc_HIA_replicate <- function(scenario = NULL, data_list, incidence_distrib_tab
         source_column = "rr_interpolated",
         group_columns = "step"
       )
-      data_list <- reduction_risk(data_list = data_list, dis_vec = dis_vec)
+      data_list <- reduction_risk_baseline(data_list = data_list, dis_vec = dis_vec)
 
     }
 
@@ -512,7 +506,7 @@ calc_HIA_replicate <- function(scenario = NULL, data_list, incidence_distrib_tab
 
     }
 
-    # Alternative DRF (Sensitive anayles)
+    # Alternative DRF (Sensitivity analysis)
     if (scenario == "alternative") {
       # RR association
       data_list <-  value_associate(
@@ -535,33 +529,7 @@ calc_HIA_replicate <- function(scenario = NULL, data_list, incidence_distrib_tab
 
     }
 
-    # New baseline for counterfactual scenario (Sensitive anayles)
-    if (scenario == "new_baseline") {
-      rr_baseline_distrib_table <- rr_distrib_table %>%
-        distinct(disease, simulation_id, rr_baseline)
-      rr_2019_distrib_table <- rr_distrib_table %>%
-        rename(step_2019 = step)
 
-      data_list <- value_associate(
-        data_list = data_list,
-        distrib_table = rr_baseline_distrib_table,
-        dis_vec = dis_vec,
-        variable = "rr_baseline",
-        source_column = "rr_baseline",
-        group_columns = NULL
-      )
-
-      data_list <- value_associate(
-        data_list = data_list,
-        distrib_table = rr_distrib_table,
-        dis_vec = dis_vec,
-        variable = "rr_2019",
-        source_column = "rr_interpolated",
-        group_columns = "step"
-      )
-      data_list <- reduction_risk_baseline(data_list = data_list, dis_vec = dis_vec)
-
-    }
 
 
   # 4. Disability weights
