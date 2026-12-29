@@ -329,7 +329,7 @@ export(DRF_burden, here("output", "Tables", "Sensitivity analyses", "HIA_DRF_sen
 ################################################################################################################################
 
 # Baseline
-new_baseline_step <- 2000
+new_baseline_step <- 3000
 
 
 
@@ -350,8 +350,8 @@ rr_baseline_values <- rr_distrib_table %>%
   select(simulation_id, disease, rr_interpolated) %>% 
   rename(rr_baseline = rr_interpolated)
 
-rr_new_baseline_table <- rr_distrib_table %>%
-  left_join(rr_baseline_values  %>% select(-c("rr_baseline")), by = c("simulation_id", "disease"))
+rr_new_baseline_table <- rr_distrib_table %>% select(-c("rr_baseline")) %>%
+  left_join(rr_baseline_values, by = c("simulation_id", "disease"))
 
 
 
@@ -391,7 +391,7 @@ baseline_burden_total <- HIA_burden_total(
                                  dis_vec, 
                                  prop_relapse, dep_recovery, vsl, 
                                  group = NULL,
-                                 N = 10)
+                                 N = 1000)
  
 
 # Export : Table of HIA outcomes per simulation
